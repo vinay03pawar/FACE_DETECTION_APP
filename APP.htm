@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Detection - Step by Step Process</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/blazeface"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            color: #f0f0f0;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            padding: 20px 0;
+            margin-bottom: 30px;
+        }
+        
+        h1 {
+            font-size: 2.8rem;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #00c6ff, #0072ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            color: #a0d2ff;
+            max-width: 800px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+        
+        .steps-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .step-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px;
+            width: 100%;
+            max-width: 350px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        
+        .step-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+        }
+        
+        .step-number {
+            display: inline-block;
+            background: linear-gradient(90deg, #00c6ff, #0072ff);
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            text-align: center;
+            line-height: 40px;
+            font-weight: bold;
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+        }
+        
+        .step-title {
+            font-size: 1.4rem;
+            margin-bottom: 15px;
+            color: #4dabf7;
+        }
+        
+        .step-description {
+            color: #d0e6ff;
+            line-height: 1.6;
+        }
+        
+        .demo-area {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .demo-title {
+            font-size: 1.8rem;
+            margin-bottom: 20px;
+            color: #4dabf7;
+            text-align: center;
+        }
+        
+        .video-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+        
+        .video-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 640px;
+        }
+        
+        video, canvas {
+            width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+        }
+        
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+        
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 50px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(90deg, #00c6ff, #0072ff);
+            color: white;
+        }
+        
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+        
+        .btn:active {
+            transform: translateY(0);
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .status {
+            text-align: center;
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.2);
+            font-size: 1.1rem;
+        }
+        
+        .status.detected {
+            background: rgba(76, 175, 80, 0.2);
+            color: #a5d6a7;
+        }
+        
+        .status.error {
+            background: rgba(244, 67, 54, 0.2);
+            color: #ef9a9a;
+        }
+        
+        .detection-info {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .info-box {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 15px;
+            border-radius: 10px;
+            min-width: 150px;
+            text-align: center;
+        }
+        
+        .info-value {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #4dabf7;
+            margin-top: 5px;
+        }
+        
+        footer {
+            text-align: center;
+            padding: 20px;
+            color: #a0d2ff;
+            font-size: 0.9rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            margin-top: 30px;
+        }
+        
+        @media (max-width: 768px) {
+            .steps-container {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .step-card {
+                max-width: 100%;
+            }
+            
+            h1 {
+                font-size: 2.2rem;
+            }
+            
+            .demo-area {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-user-circle"></i> Face Detection Process</h1>
+            <p class="subtitle">This website demonstrates step-by-step how face detection works .</p>
+        </header>
+        
+        <div class="steps-container">
+            <div class="step-card">
+                <div class="step-number">1</div>
+                <h3 class="step-title">Camera Access</h3>
+                <p class="step-description">The system accesses your device camera to capture video feed. You need to grant camera permissions for the face detection to work.</p>
+            </div>
+            
+            <div class="step-card">
+                <div class="step-number">2</div>
+                <h3 class="step-title">Video Processing</h3>
+                <p class="step-description">The video frames are processed and converted into a format suitable for the neural network model to analyze.</p>
+            </div>
+            
+            <div class="step-card">
+                <div class="step-number">3</div>
+                <h3 class="step-title">Face Detection</h3>
+                <p class="step-description">Using the BlazeFace model, the system analyzes each frame to detect human faces with high accuracy in real-time.</p>
+            </div>
+        </div>
+        
+        <div class="demo-area">
+            <h2 class="demo-title"><i class="fas fa-camera"></i> Face Detection Demo</h2>
+            
+            <div class="video-container">
+                <div class="video-wrapper">
+                    <video id="video" autoplay playsinline></video>
+                    <canvas id="canvas"></canvas>
+                </div>
+                
+                <div class="controls">
+                    <button id="startBtn" class="btn btn-primary">
+                        <i class="fas fa-play"></i> Start Detection
+                    </button>
+                    <button id="stopBtn" class="btn btn-secondary" disabled>
+                        <i class="fas fa-stop"></i> Stop Detection
+                    </button>
+                    <button id="resetBtn" class="btn btn-secondary">
+                        <i class="fas fa-redo"></i> Reset
+                    </button>
+                </div>
+                
+                <div id="status" class="status">
+                    Click "Start Detection" to begin face detection
+                </div>
+                
+                <div class="detection-info">
+                    <div class="info-box">
+                        <div>Faces Detected</div>
+                        <div id="faceCount" class="info-value">6</div>
+                    </div>
+                    <div class="info-box">
+                        <div>Detection Confidence</div>
+                        <div id="confidence" class="info-value">87%</div>
+                    </div>
+                    <div class="info-box">
+                        <div>Processing Time</div>
+                        <div id="processingTime" class="info-value">2ms</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="steps-container">
+            <div class="step-card">
+                <div class="step-number">4</div>
+                <h3 class="step-title">Face Landmarks</h3>
+                <p class="step-description">The model identifies key facial landmarks like eyes, nose, and mouth to improve detection accuracy.</p>
+            </div>
+            
+            <div class="step-card">
+                <div class="step-number">5</div>
+                <h3 class="step-title">Bounding Box</h3>
+                <p class="step-description">A bounding box is drawn around each detected face with confidence score displayed.</p>
+            </div>
+            
+            <div class="step-card">
+                <div class="step-number">6</div>
+                <h3 class="step-title">Real-time Feedback</h3>
+                <p class="step-description">The system provides real-time feedback with detection statistics and visual indicators.</p>
+            </div>
+        </div>
+        
+        <footer>
+            <p>Face Detection Website</p>
+            <p>Note: All processing happens locally in your browser - no video data is sent to any server.</p>
+            <p>©Copyright 2025 facedtect.com</p>
+        </footer>
+    </div>
+
+    <script>
+        // DOM elements
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const statusDiv = document.getElementById('status');
+        const faceCountDiv = document.getElementById('faceCount');
+        const confidenceDiv = document.getElementById('confidence');
+        const processingTimeDiv = document.getElementById('processingTime');
+        
+        // Variables for face detection
+        let model = null;
+        let isDetecting = false;
+        let detectionInterval = null;
+        const ctx = canvas.getContext('2d');
+        
+        // Initialize camera
+        async function initCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 640, height: 480, facingMode: "user" }
+                });
+                video.srcObject = stream;
+                
+                // Set canvas dimensions to match video
+                video.addEventListener('loadedmetadata', () => {
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                });
+                
+                statusDiv.textContent = "Camera accessed successfully. Click 'Start Detection' to begin.";
+                statusDiv.className = "status";
+                
+                return true;
+            } catch (err) {
+                console.error("Error accessing camera:", err);
+                statusDiv.textContent = "Error accessing camera. Please ensure you've granted camera permissions.";
+                statusDiv.className = "status error";
+                return false;
+            }
+        }
+        
+        // Load the BlazeFace model
+        async function loadModel() {
+            try {
+                statusDiv.textContent = "Loading face detection model...";
+                model = await blazeface.load();
+                statusDiv.textContent = "Model loaded successfully. Starting detection...";
+                return true;
+            } catch (err) {
+                console.error("Error loading model:", err);
+                statusDiv.textContent = "Error loading face detection model.";
+                statusDiv.className = "status error";
+                return false;
+            }
+        }
+        
+        // Detect faces in the video frame
+        async function detectFaces() {
+            if (!model || !isDetecting) return;
+            
+            const startTime = performance.now();
+            
+            // Clear previous drawings
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Make predictions
+            const predictions = await model.estimateFaces(video, false);
+            
+            const endTime = performance.now();
+            const processingTime = endTime - startTime;
+            
+            // Update UI with detection results
+            faceCountDiv.textContent = predictions.length;
+            
+            if (predictions.length > 0) {
+                // Calculate average confidence
+                const avgConfidence = predictions.reduce((sum, pred) => sum + pred.probability, 0) / predictions.length;
+                confidenceDiv.textContent = `${(avgConfidence * 100).toFixed(1)}%`;
+                
+                // Draw bounding boxes and landmarks for each face
+                predictions.forEach(prediction => {
+                    // Draw bounding box
+                    const start = prediction.topLeft;
+                    const end = prediction.bottomRight;
+                    const size = [end[0] - start[0], end[1] - start[1]];
+                    
+                    // Render a rectangle over each detected face
+                    ctx.strokeStyle = '#00c6ff';
+                    ctx.lineWidth = 3;
+                    ctx.strokeRect(start[0], start[1], size[0], size[1]);
+                    
+                    // Draw face landmarks (eyes, nose, mouth)
+                    if (prediction.landmarks) {
+                        ctx.fillStyle = '#ff0080';
+                        prediction.landmarks.forEach(landmark => {
+                            ctx.beginPath();
+                            ctx.arc(landmark[0], landmark[1], 3, 0, 2 * Math.PI);
+                            ctx.fill();
+                        });
+                    }
+                    
+                    // Display confidence score
+                    ctx.fillStyle = '#00c6ff';
+                    ctx.font = '16px Arial';
+                    ctx.fillText(
+                        `${(prediction.probability * 100).toFixed(1)}%`,
+                        start[0],
+                        start[1] > 10 ? start[1] - 5 : 15
+                    );
+                });
+                
+                statusDiv.textContent = `Detected ${predictions.length} face(s) with ${(predictions[0].probability * 100).toFixed(1)}% confidence`;
+                statusDiv.className = "status detected";
+            } else {
+                confidenceDiv.textContent = "0%";
+                statusDiv.textContent = "No faces detected. Try adjusting your position or lighting.";
+                statusDiv.className = "status";
+            }
+            
+            processingTimeDiv.textContent = `${processingTime.toFixed(0)}ms`;
+        }
+        
+        // Start face detection
+        async function startDetection() {
+            if (isDetecting) return;
+            
+            // Check if camera is accessible
+            const cameraReady = await initCamera();
+            if (!cameraReady) return;
+            
+            // Load model if not already loaded
+            if (!model) {
+                const modelLoaded = await loadModel();
+                if (!modelLoaded) return;
+            }
+            
+            isDetecting = true;
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+            
+            // Run detection at regular intervals
+            detectionInterval = setInterval(detectFaces, 100);
+            
+            statusDiv.textContent = "Face detection is running...";
+            statusDiv.className = "status";
+        }
+        
+        // Stop face detection
+        function stopDetection() {
+            isDetecting = false;
+            clearInterval(detectionInterval);
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            statusDiv.textContent = "Face detection stopped.";
+            statusDiv.className = "status";
+        }
+        
+        // Reset everything
+        function reset() {
+            stopDetection();
+            
+            // Reset UI
+            faceCountDiv.textContent = "0";
+            confidenceDiv.textContent = "0%";
+            processingTimeDiv.textContent = "0ms";
+            
+            // Stop camera stream
+            if (video.srcObject) {
+                const tracks = video.srcObject.getTracks();
+                tracks.forEach(track => track.stop());
+                video.srcObject = null;
+            }
+            
+            statusDiv.textContent = "Click 'Start Detection' to begin face detection";
+            statusDiv.className = "status";
+        }
+        
+        // Event listeners
+        startBtn.addEventListener('click', startDetection);
+        stopBtn.addEventListener('click', stopDetection);
+        resetBtn.addEventListener('click', reset);
+        
+        // Initialize
+        window.addEventListener('load', () => {
+            statusDiv.textContent = "Initializing face detection system...";
+        });
+    </script>
+</body>
+</html>
